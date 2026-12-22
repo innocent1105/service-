@@ -2,7 +2,7 @@
 <html lang="en" class="h-full">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>ElectroEng Dispatch — Electrician & Engineering Service Directory</title>
 
   <!-- Google Fonts: Inter -->
@@ -43,10 +43,14 @@
 
   <style>
     /* Smooth custom scrollbars & transitions */
-    body {
+    html, body {
       font-family: 'Inter', sans-serif;
       background-color: #f8fafc;
       color: #0f172a;
+      overflow-x: hidden;
+    }
+    .safe-pb {
+      padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
     }
     .leaflet-container {
       font-family: 'Inter', sans-serif !important;
@@ -76,8 +80,8 @@
 </head>
 <body class="h-full antialiased selection:bg-amber-200 selection:text-slate-900">
 
-  <!-- Toast Notification Container -->
-  <div id="toast-container" class="fixed top-4 right-4 z-[9999] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+  <!-- Toast Notification Container (Mobile bottom-full, Desktop top-right) -->
+  <div id="toast-container" class="fixed bottom-20 left-4 right-4 sm:bottom-auto sm:top-4 sm:left-auto sm:right-4 sm:w-96 z-[9999] flex flex-col gap-2 pointer-events-none"></div>
 
   <!-- Global Loading Overlay (during submission & IndexedDB writes) -->
   <div id="loading-overlay" class="hidden fixed inset-0 z-[9990] bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4">
@@ -124,22 +128,22 @@
     <img id="lightbox-img" src="" alt="Full view" class="max-w-full max-h-[88vh] rounded-xl shadow-2xl border border-white/10 object-contain" onclick="event.stopPropagation()" />
   </div>
 
-  <!-- Customer Request Detail Modal -->
-  <div id="customer-detail-modal" class="hidden fixed inset-0 z-[9970] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[92vh] flex flex-col border border-slate-200 overflow-hidden fade-in">
-      <div class="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
-        <div>
-          <div class="flex items-center gap-2.5">
-            <span id="cdm-req-id" class="font-mono font-bold text-amber-400 text-sm">REQ-2026-0000</span>
-            <span id="cdm-status-badge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full">Pending</span>
+  <!-- Customer Request Detail Modal (Full-screen friendly on mobile) -->
+  <div id="customer-detail-modal" class="hidden fixed inset-0 z-[9970] bg-slate-900/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-6">
+    <div class="bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl max-w-3xl w-full max-h-[92vh] flex flex-col border border-slate-200 overflow-hidden fade-in">
+      <div class="sticky top-0 z-10 bg-slate-900 text-white px-4 sm:px-5 py-3.5 sm:py-4 flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span id="cdm-req-id" class="font-mono font-bold text-amber-400 text-xs sm:text-sm">REQ-2026-0000</span>
+            <span id="cdm-status-badge" class="text-[11px] sm:text-xs font-semibold px-2.5 py-0.5 rounded-full">Pending</span>
           </div>
-          <h3 id="cdm-service-title" class="font-bold text-lg mt-0.5">Service Details</h3>
+          <h3 id="cdm-service-title" class="font-bold text-base sm:text-lg mt-0.5 truncate">Service Details</h3>
         </div>
-        <button onclick="closeCustomerDetailModal()" class="text-slate-300 hover:text-white bg-white/10 hover:bg-white/20 rounded-lg p-2 transition">
+        <button onclick="closeCustomerDetailModal()" class="text-slate-300 hover:text-white bg-white/10 hover:bg-white/20 rounded-xl p-2.5 min-h-[44px] min-w-[44px] flex items-center justify-center transition shrink-0">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
-      <div id="cdm-body" class="p-5 overflow-y-auto space-y-5 flex-1">
+      <div id="cdm-body" class="p-4 sm:p-5 overflow-y-auto space-y-5 flex-1">
         <!-- Populated dynamically -->
       </div>
     </div>
@@ -197,36 +201,36 @@
     </div>
 
     <!-- Right Auth Card -->
-    <div class="lg:w-1/2 flex items-center justify-center p-6 sm:p-10 bg-slate-50">
+    <div class="lg:w-1/2 flex items-center justify-center p-4 sm:p-8 lg:p-10 bg-slate-50">
       <div class="w-full max-w-md bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden fade-in">
         <!-- Tabs -->
         <div class="grid grid-cols-2 border-b border-slate-200 bg-slate-50/70">
-          <button id="tab-login" onclick="switchAuthTab('login')" class="py-3.5 text-sm font-bold border-b-2 border-amber-500 text-slate-900 bg-white transition">
+          <button id="tab-login" onclick="switchAuthTab('login')" class="py-3.5 min-h-[48px] text-sm font-bold border-b-2 border-amber-500 text-slate-900 bg-white transition">
             Sign In
           </button>
-          <button id="tab-signup" onclick="switchAuthTab('signup')" class="py-3.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 transition">
+          <button id="tab-signup" onclick="switchAuthTab('signup')" class="py-3.5 min-h-[48px] text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 transition">
             Create Account
           </button>
         </div>
 
-        <div class="p-6 sm:p-8">
+        <div class="p-4 sm:p-8">
           <!-- Login Form -->
           <form id="login-form" onsubmit="handleLogin(event)" class="space-y-4">
             <div>
               <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Email Address</label>
               <div class="relative">
                 <i data-lucide="mail" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-                <input id="login-email" type="email" required placeholder="you@example.com" class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none text-sm transition" />
+                <input id="login-email" type="email" required placeholder="you@example.com" class="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none text-base sm:text-sm transition" />
               </div>
             </div>
             <div>
               <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Password</label>
               <div class="relative">
                 <i data-lucide="lock" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-                <input id="login-password" type="password" required placeholder="••••••••" class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none text-sm transition" />
+                <input id="login-password" type="password" required placeholder="••••••••" class="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none text-base sm:text-sm transition" />
               </div>
             </div>
-            <button type="submit" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-semibold py-2.5 px-4 rounded-xl shadow-sm transition flex items-center justify-center gap-2 cursor-pointer">
+            <button type="submit" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-semibold py-3 px-4 min-h-[48px] rounded-xl shadow-sm transition flex items-center justify-center gap-2 cursor-pointer">
               <span>Sign In</span>
               <i data-lucide="arrow-right" class="w-4 h-4"></i>
             </button>
@@ -238,7 +242,7 @@
                 <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 hover:border-amber-400 transition">
                   <div class="flex items-center justify-between mb-1">
                     <span class="text-[11px] font-bold uppercase text-indigo-700 bg-indigo-100 px-2 py-0.5 rounded-md">Admin</span>
-                    <button type="button" onclick="fillDemoCreds('admin@electroeng.com', 'admin123')" class="text-[11px] font-semibold text-amber-600 hover:text-amber-700 underline cursor-pointer">Fill</button>
+                    <button type="button" onclick="fillDemoCreds('admin@electroeng.com', 'admin123')" class="text-xs font-semibold text-amber-600 hover:text-amber-700 underline py-1 px-2 cursor-pointer">Fill</button>
                   </div>
                   <div class="text-xs font-medium text-slate-700 truncate">admin@electroeng.com</div>
                   <div class="text-[11px] text-slate-500 font-mono">admin123</div>
@@ -246,7 +250,7 @@
                 <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 hover:border-amber-400 transition">
                   <div class="flex items-center justify-between mb-1">
                     <span class="text-[11px] font-bold uppercase text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-md">Customer</span>
-                    <button type="button" onclick="fillDemoCreds('client@example.com', 'client123')" class="text-[11px] font-semibold text-amber-600 hover:text-amber-700 underline cursor-pointer">Fill</button>
+                    <button type="button" onclick="fillDemoCreds('client@example.com', 'client123')" class="text-xs font-semibold text-amber-600 hover:text-amber-700 underline py-1 px-2 cursor-pointer">Fill</button>
                   </div>
                   <div class="text-xs font-medium text-slate-700 truncate">client@example.com</div>
                   <div class="text-[11px] text-slate-500 font-mono">client123</div>
@@ -259,21 +263,21 @@
           <form id="signup-form" onsubmit="handleSignup(event)" class="hidden space-y-3.5">
             <div>
               <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Full Name</label>
-              <input id="signup-name" type="text" required placeholder="e.g. Chanda Mwale" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none text-sm" />
+              <input id="signup-name" type="text" required placeholder="e.g. Chanda Mwale" class="w-full px-3.5 py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none text-base sm:text-sm" />
             </div>
             <div>
               <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Phone Number</label>
-              <input id="signup-phone" type="tel" required placeholder="+260 97 123 4567" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none text-sm" />
+              <input id="signup-phone" type="tel" required placeholder="+260 97 123 4567" class="w-full px-3.5 py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none text-base sm:text-sm" />
             </div>
             <div>
               <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Email Address</label>
-              <input id="signup-email" type="email" required placeholder="you@example.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none text-sm" />
+              <input id="signup-email" type="email" required placeholder="you@example.com" class="w-full px-3.5 py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none text-base sm:text-sm" />
             </div>
             <div>
               <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Password</label>
-              <input id="signup-password" type="password" required minlength="6" placeholder="Min. 6 characters" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none text-sm" />
+              <input id="signup-password" type="password" required minlength="6" placeholder="Min. 6 characters" class="w-full px-3.5 py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none text-base sm:text-sm" />
             </div>
-            <button type="submit" class="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold py-2.5 px-4 rounded-xl shadow-sm transition cursor-pointer">
+            <button type="submit" class="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold py-3 px-4 min-h-[48px] rounded-xl shadow-sm transition cursor-pointer">
               Create Customer Account
             </button>
           </form>
@@ -334,7 +338,7 @@
     </header>
 
     <!-- ================= CUSTOMER VIEW ================= -->
-    <main id="customer-view" class="hidden flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+    <main id="customer-view" class="hidden flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-8 pb-24 md:pb-8">
       <!-- Tab 1: Service Directory & Dynamic Form -->
       <section id="customer-tab-directory" class="fade-in space-y-6">
         <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
@@ -349,7 +353,7 @@
         </div>
 
         <!-- 5 Core Service Category Cards -->
-        <div id="service-cards-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+        <div id="service-cards-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-3.5">
           <!-- Populated dynamically by JS -->
         </div>
 
@@ -420,13 +424,13 @@
               </div>
 
               <div class="rounded-xl overflow-hidden border border-slate-200 shadow-inner">
-                <div id="request-map" class="w-full h-64 sm:h-72 bg-slate-100"></div>
+                <div id="request-map" class="w-full h-56 sm:h-72 lg:h-80 bg-slate-100"></div>
               </div>
 
               <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mt-3">
                 <div class="md:col-span-2">
                   <label class="block text-xs font-semibold text-slate-600 mb-1">Address / Landmark Label <span class="text-red-500">*</span></label>
-                  <input id="req-address-label" type="text" required placeholder="e.g. Plot 42, Great East Road, Rufunsa" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none text-sm" />
+                  <div id="images-preview-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2 mt-3"></div>
                 </div>
                 <div>
                   <label class="block text-xs font-semibold text-slate-600 mb-1">Pinned Coordinates</label>
@@ -547,14 +551,70 @@
     </main>
 
     <!-- ================= ADMIN VIEW ================= -->
-    <main id="admin-view" class="hidden flex-1 flex flex-col max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-5 gap-5">
+    <main id="admin-view" class="hidden flex-1 flex flex-col max-w-[1600px] w-full mx-auto px-3 sm:px-6 py-4 sm:py-5 gap-4 sm:gap-5">
       <!-- KPI Cards -->
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex items-center justify-between">
-          <div>
-            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Total Requests</span>
-            <div id="kpi-total" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">0</div>
+      <!-- Split-Pane Workspace (Mobile: Queue or Inspector toggle; Desktop: Side-by-side) -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 flex-1 min-h-[620px]">
+        <!-- Left Queue & Filters -->
+        <div id="admin-queue-panel" class="lg:col-span-5 xl:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col overflow-hidden max-h-[750px]">
+          <div class="p-3.5 sm:p-4 border-b border-slate-200 bg-slate-50/70 space-y-2.5 sm:space-y-3">
+            <div class="relative">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="admin-search" oninput="renderAdminQueue()" type="text" placeholder="Search ID, name, or phone..." class="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 text-base sm:text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none bg-white" />
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <select id="admin-filter-status" onchange="renderAdminQueue()" class="px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 bg-white outline-none focus:ring-2 focus:ring-amber-500 min-h-[42px]">
+                <option value="ALL">All Statuses</option>
+                <option value="Pending">Pending</option>
+                <option value="Reviewed">Reviewed</option>
+                <option value="Dispatched">Dispatched</option>
+                <option value="Completed">Completed</option>
+              </select>
+              <select id="admin-filter-service" onchange="renderAdminQueue()" class="px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 bg-white outline-none focus:ring-2 focus:ring-amber-500 min-h-[42px]">
+                <option value="ALL">All Services</option>
+                <option value="power_spikes">Power Spikes</option>
+                <option value="power_cuts">Power Cuts</option>
+                <option value="device_fixing">Device Fixing</option>
+                <option value="air_con">Air Con Maint.</option>
+                <option value="domestic_wiring">Domestic Wiring</option>
+              </select>
+            </div>
           </div>
+
+          <div id="admin-queue-list" class="divide-y divide-slate-100 overflow-y-auto flex-1">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+        <!-- Right Request Inspector (Hidden on mobile until a ticket is selected) -->
+        <div id="admin-inspector" class="hidden lg:flex lg:col-span-7 xl:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm flex-col overflow-hidden min-h-[500px]">
+          <div class="flex-1 flex flex-col items-center justify-center p-10 text-center text-slate-400">
+            <i data-lucide="mouse-pointer-click" class="w-12 h-12 mb-3 text-slate-300"></i>
+            <h3 class="text-base font-bold text-slate-700">Select a Service Ticket</h3>
+            <p class="text-sm text-slate-500 max-w-xs mt-1">Click any request from the queue to inspect GPS location, attachments, specs, and dispatch responses.</p>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Mobile Bottom Navigation Bar (Customers only) -->
+    <nav id="customer-bottom-nav" class="hidden md:hidden fixed bottom-0 left-0 right-0 z-40 bg-slate-900/95 backdrop-blur border-t border-slate-800 px-3 pt-2 safe-pb">
+      <div class="grid grid-cols-3 gap-1">
+        <button onclick="switchCustomerTab('directory')" id="cbnav-directory" class="flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-[11px] font-semibold min-h-[48px] transition">
+          <i data-lucide="layout-grid" class="w-5 h-5"></i>
+          <span>Services</span>
+        </button>
+        <button onclick="switchCustomerTab('requests')" id="cbnav-requests" class="flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-[11px] font-semibold min-h-[48px] transition">
+          <i data-lucide="clipboard-list" class="w-5 h-5"></i>
+          <span>My Requests</span>
+        </button>
+        <button onclick="handleSignOut()" class="flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-[11px] font-semibold min-h-[48px] text-slate-300 hover:text-red-400 transition">
+          <i data-lucide="log-out" class="w-5 h-5"></i>
+          <span>Sign Out</span>
+        </button>
+      </div>
+    </nav>
+  </div>
           <div class="w-11 h-11 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
             <i data-lucide="layers" class="w-5 h-5"></i>
           </div>
@@ -1018,6 +1078,7 @@
         roleBadge.className = 'text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full mt-0.5 bg-indigo-500/20 text-indigo-300 border border-indigo-400/30';
         document.getElementById('customer-nav').classList.add('hidden');
         document.getElementById('customer-mobile-nav').classList.add('hidden');
+        document.getElementById('customer-bottom-nav').classList.add('hidden');
         document.getElementById('customer-view').classList.add('hidden');
         document.getElementById('admin-view').classList.remove('hidden');
         renderAdminDashboard();
@@ -1026,6 +1087,7 @@
         roleBadge.className = 'text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full mt-0.5 bg-emerald-500/20 text-emerald-300 border border-emerald-400/30';
         document.getElementById('customer-nav').classList.remove('hidden');
         document.getElementById('customer-mobile-nav').classList.remove('hidden');
+        document.getElementById('customer-bottom-nav').classList.remove('hidden');
         document.getElementById('admin-view').classList.add('hidden');
         document.getElementById('customer-view').classList.remove('hidden');
         document.getElementById('req-name').value = currentUser.name || '';
@@ -1063,6 +1125,8 @@
         document.getElementById('cnav-requests').className = idleCls;
         document.getElementById('cmnav-directory').className = mActive;
         document.getElementById('cmnav-requests').className = mIdle;
+        document.getElementById('cbnav-directory').className = 'flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-[11px] font-bold min-h-[48px] transition text-amber-400 bg-slate-800';
+        document.getElementById('cbnav-requests').className = 'flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-[11px] font-semibold min-h-[48px] transition text-slate-300';
         setTimeout(() => { if (reqMap) reqMap.invalidateSize(); }, 150);
       } else {
         dirSec.classList.add('hidden');
@@ -1071,6 +1135,8 @@
         document.getElementById('cnav-requests').className = activeCls;
         document.getElementById('cmnav-directory').className = mIdle;
         document.getElementById('cmnav-requests').className = mActive;
+        document.getElementById('cbnav-directory').className = 'flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-[11px] font-semibold min-h-[48px] transition text-slate-300';
+        document.getElementById('cbnav-requests').className = 'flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-[11px] font-bold min-h-[48px] transition text-amber-400 bg-slate-800';
         renderCustomerRequests();
       }
       lucide.createIcons();
@@ -1082,17 +1148,17 @@
         const isSelected = s.id === selectedServiceId;
         return `
           <button type="button" onclick="selectService('${s.id}')"
-            class="text-left p-4 rounded-2xl border-2 transition cursor-pointer flex flex-col gap-2.5 h-full ${
+            class="text-left p-4 min-h-[44px] rounded-2xl border-2 transition cursor-pointer flex flex-row sm:flex-col items-center sm:items-start gap-3 sm:gap-2.5 h-full ${
               isSelected
                 ? 'border-amber-500 bg-amber-50/40 shadow-md ring-2 ring-amber-500/20'
                 : 'border-slate-200 bg-white hover:border-slate-300 hover:shadow-sm'
             }">
-            <div class="w-10 h-10 rounded-xl border flex items-center justify-center ${s.color}">
+            <div class="w-10 h-10 shrink-0 rounded-xl border flex items-center justify-center ${s.color}">
               <i data-lucide="${s.icon}" class="w-5 h-5"></i>
             </div>
-            <div>
+            <div class="min-w-0">
               <div class="font-bold text-slate-900 text-sm leading-snug">${escapeHtml(s.short)}</div>
-              <p class="text-xs text-slate-500 mt-1 leading-relaxed">${escapeHtml(s.desc)}</p>
+              <p class="text-xs text-slate-500 mt-0.5 sm:mt-1 leading-relaxed">${escapeHtml(s.desc)}</p>
             </div>
           </button>
         `;
@@ -1750,21 +1816,11 @@
       }
 
       list.innerHTML = filtered.map(r => {
-        const isSelected = r.id === selectedAdminRequestId;
-        return `
-          <div onclick="inspectAdminRequest('${r.id}')" class="p-4 cursor-pointer transition hover:bg-slate-50 ${isSelected ? 'bg-amber-50/70 border-l-4 border-l-amber-500' : 'border-l-4 border-l-transparent'}">
-            <div class="flex items-center justify-between gap-2 mb-1">
-              <span class="font-mono text-xs font-bold text-slate-600">${escapeHtml(r.id)}</span>
-              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${STATUS_STYLES[r.status]}">${escapeHtml(r.status)}</span>
-            </div>
-            <div class="font-bold text-slate-900 text-sm">${escapeHtml(r.serviceName)}</div>
-            <div class="text-xs text-slate-500 mt-1 flex items-center justify-between">
-              <span>${escapeHtml(r.customerName)}</span>
-              <span>${formatDate(r.createdAt)}</span>
-            </div>
-          </div>
-        `;
-      }).join('');
+    function closeAdminInspectorMobile() {
+      document.getElementById('admin-queue-panel').classList.remove('hidden');
+      const inspector = document.getElementById('admin-inspector');
+      inspector.classList.add('hidden');
+      inspector.classList.remove('flex');
     }
 
     async function inspectAdminRequest(reqId) {
@@ -1773,28 +1829,38 @@
       const r = getRequests().find(x => x.id === reqId);
       if (!r) return;
 
+      // On mobile/tablet (< lg), switch view to inspector full-width
+      if (window.innerWidth < 1024) {
+        document.getElementById('admin-queue-panel').classList.add('hidden');
+      }
+      const inspector = document.getElementById('admin-inspector');
+      inspector.classList.remove('hidden');
+      inspector.classList.add('flex');
+
       revokeUrls(activeAdminObjectUrls);
       const waPhone = r.customerPhone.replace(/[^0-9]/g, '');
       const waMsg = encodeURIComponent(`Hello ${r.customerName}, regarding your ElectroEng request ${r.id} (${r.serviceName}), we have received your ticket and are reviewing it.`);
       const gmapsUrl = `https://www.google.com/maps/search/?api=1&query=${r.location.latitude},${r.location.longitude}`;
       const osmUrl = `https://www.openstreetmap.org/?mlat=${r.location.latitude}&mlon=${r.location.longitude}#map=16/${r.location.latitude}/${r.location.longitude}`;
 
-      const inspector = document.getElementById('admin-inspector');
       inspector.innerHTML = `
-        <div class="bg-slate-900 text-white px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="bg-slate-900 text-white px-4 sm:px-5 py-3.5 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <div class="flex items-center gap-2">
+            <button type="button" onclick="closeAdminInspectorMobile()" class="lg:hidden inline-flex items-center gap-1.5 text-xs font-semibold text-amber-400 hover:text-amber-300 mb-2 py-1">
+              <i data-lucide="arrow-left" class="w-4 h-4"></i> Back to Queue
+            </button>
+            <div class="flex items-center gap-2 flex-wrap">
               <span class="font-mono font-bold text-amber-400 text-sm">${escapeHtml(r.id)}</span>
               <span class="text-xs font-bold px-2.5 py-0.5 rounded-full ${STATUS_STYLES[r.status]}">${escapeHtml(r.status)}</span>
             </div>
             <h3 class="text-lg font-extrabold mt-0.5">${escapeHtml(r.serviceName)}</h3>
           </div>
-          <div class="flex items-center gap-2">
-            <a href="tel:${escapeHtml(r.customerPhone)}" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 transition">
-              <i data-lucide="phone" class="w-3.5 h-3.5 text-amber-400"></i> Call
+          <div class="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
+            <a href="tel:${escapeHtml(r.customerPhone)}" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-semibold px-3 py-2.5 min-h-[44px] rounded-xl flex items-center justify-center gap-1.5 transition">
+              <i data-lucide="phone" class="w-4 h-4 text-amber-400"></i> Call
             </a>
-            <a href="https://wa.me/${waPhone}?text=${waMsg}" target="_blank" rel="noopener" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 transition">
-              <i data-lucide="message-circle" class="w-3.5 h-3.5"></i> WhatsApp
+            <a href="https://wa.me/${waPhone}?text=${waMsg}" target="_blank" rel="noopener" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3 py-2.5 min-h-[44px] rounded-xl flex items-center justify-center gap-1.5 transition">
+              <i data-lucide="message-circle" class="w-4 h-4"></i> WhatsApp
             </a>
           </div>
         </div>
