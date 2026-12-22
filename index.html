@@ -1,0 +1,1902 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ElectroEng Dispatch — Electrician & Engineering Service Directory</title>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            navy: {
+              800: '#1e293b',
+              900: '#0f172a',
+              950: '#020617'
+            },
+            volt: {
+              400: '#fbbf24',
+              500: '#f59e0b',
+              600: '#d97706'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Lucide Icons via CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Leaflet.js CSS & JS via CDN -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    /* Smooth custom scrollbars & transitions */
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .leaflet-container {
+      font-family: 'Inter', sans-serif !important;
+      z-index: 10;
+    }
+    .fade-in {
+      animation: fadeIn 0.25s ease-out forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .pulse-ring {
+      animation: pulseRing 1.4s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+    }
+    @keyframes pulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.6); }
+      70% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+    /* Custom thin scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  </style>
+</head>
+<body class="h-full antialiased selection:bg-amber-200 selection:text-slate-900">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed top-4 right-4 z-[9999] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Global Loading Overlay (during submission & IndexedDB writes) -->
+  <div id="loading-overlay" class="hidden fixed inset-0 z-[9990] bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 text-center border border-slate-200">
+      <div class="w-14 h-14 mx-auto mb-4 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-500">
+        <i data-lucide="zap" class="w-7 h-7 animate-pulse"></i>
+      </div>
+      <h3 class="text-lg font-bold text-slate-900">Submitting Request</h3>
+      <p id="loading-status-text" class="text-sm text-slate-500 mt-1">Saving media to local vault...</p>
+      <div class="w-full bg-slate-100 rounded-full h-2 mt-5 overflow-hidden">
+        <div id="loading-progress-bar" class="bg-amber-500 h-2 rounded-full transition-all duration-300" style="width: 15%"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Submission Confirmation Modal -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-[9980] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 text-center border border-slate-200 fade-in">
+      <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center">
+        <i data-lucide="check-circle-2" class="w-9 h-9"></i>
+      </div>
+      <h3 class="text-xl font-bold text-slate-900">Request Dispatched!</h3>
+      <p class="text-sm text-slate-600 mt-1">Your service ticket has been logged and assigned for engineer review.</p>
+      <div class="mt-4 bg-slate-50 border border-slate-200 rounded-xl py-3 px-4">
+        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Reference ID</span>
+        <div id="confirm-req-id" class="text-2xl font-extrabold text-slate-900 tracking-tight mt-0.5 font-mono">REQ-2026-0000</div>
+      </div>
+      <div class="mt-6 flex flex-col sm:flex-row gap-2.5">
+        <button onclick="closeConfirmModal(true)" class="flex-1 bg-slate-900 hover:bg-slate-800 text-white font-semibold py-2.5 px-4 rounded-xl transition cursor-pointer">
+          View My Requests
+        </button>
+        <button onclick="closeConfirmModal(false)" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2.5 px-4 rounded-xl transition cursor-pointer">
+          New Request
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Image Lightbox Modal -->
+  <div id="lightbox-modal" class="hidden fixed inset-0 z-[9995] bg-slate-950/92 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeLightbox()">
+    <button class="absolute top-4 right-4 text-white/80 hover:text-white bg-white/10 hover:bg-white/20 rounded-full p-2.5 transition" aria-label="Close lightbox">
+      <i data-lucide="x" class="w-6 h-6"></i>
+    </button>
+    <img id="lightbox-img" src="" alt="Full view" class="max-w-full max-h-[88vh] rounded-xl shadow-2xl border border-white/10 object-contain" onclick="event.stopPropagation()" />
+  </div>
+
+  <!-- Customer Request Detail Modal -->
+  <div id="customer-detail-modal" class="hidden fixed inset-0 z-[9970] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[92vh] flex flex-col border border-slate-200 overflow-hidden fade-in">
+      <div class="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
+        <div>
+          <div class="flex items-center gap-2.5">
+            <span id="cdm-req-id" class="font-mono font-bold text-amber-400 text-sm">REQ-2026-0000</span>
+            <span id="cdm-status-badge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full">Pending</span>
+          </div>
+          <h3 id="cdm-service-title" class="font-bold text-lg mt-0.5">Service Details</h3>
+        </div>
+        <button onclick="closeCustomerDetailModal()" class="text-slate-300 hover:text-white bg-white/10 hover:bg-white/20 rounded-lg p-2 transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="cdm-body" class="p-5 overflow-y-auto space-y-5 flex-1">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= AUTH VIEW ================= -->
+  <div id="auth-view" class="min-h-screen flex flex-col lg:flex-row bg-slate-900">
+    <!-- Left Branding Panel -->
+    <div class="lg:w-1/2 p-8 sm:p-12 lg:p-16 flex flex-col justify-between relative overflow-hidden bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 text-white">
+      <div class="absolute -top-24 -right-24 w-96 h-96 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
+      <div class="absolute -bottom-32 -left-32 w-96 h-96 bg-blue-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+      <div class="relative z-10 flex items-center gap-3">
+        <div class="w-11 h-11 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center shadow-lg shadow-amber-500/30">
+          <i data-lucide="zap" class="w-6 h-6 stroke-[2.5]"></i>
+        </div>
+        <div>
+          <span class="text-xl font-extrabold tracking-tight block leading-none">ElectroEng</span>
+          <span class="text-xs font-semibold uppercase tracking-widest text-amber-400">Dispatch & Engineering</span>
+        </div>
+      </div>
+
+      <div class="relative z-10 my-10 lg:my-0 max-w-lg">
+        <div class="inline-flex items-center gap-2 bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-semibold px-3 py-1 rounded-full mb-5">
+          <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+          24/7 Electrical & HVAC Rapid Response
+        </div>
+        <h1 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight leading-tight">
+          Precision engineering, <span class="text-amber-400">dispatched</span> to your door.
+        </h1>
+        <p class="mt-4 text-slate-300 text-sm sm:text-base leading-relaxed">
+          Book certified electricians for power spikes, emergency outages, appliance diagnostics, air conditioning, and full residential wiring—complete with live GPS pinning and media diagnostics.
+        </p>
+
+        <div class="mt-8 grid grid-cols-3 gap-4 border-t border-white/10 pt-6">
+          <div>
+            <div class="text-2xl font-extrabold text-white">5</div>
+            <div class="text-xs text-slate-400 mt-0.5">Core Services</div>
+          </div>
+          <div>
+            <div class="text-2xl font-extrabold text-amber-400">&lt; 45m</div>
+            <div class="text-xs text-slate-400 mt-0.5">Avg. Dispatch</div>
+          </div>
+          <div>
+            <div class="text-2xl font-extrabold text-emerald-400">100%</div>
+            <div class="text-xs text-slate-400 mt-0.5">Local Prototype</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="relative z-10 text-xs text-slate-400 flex items-center gap-2">
+        <i data-lucide="shield-check" class="w-4 h-4 text-emerald-400"></i>
+        Pure Front-End Prototype • Data persisted in localStorage & IndexedDB
+      </div>
+    </div>
+
+    <!-- Right Auth Card -->
+    <div class="lg:w-1/2 flex items-center justify-center p-6 sm:p-10 bg-slate-50">
+      <div class="w-full max-w-md bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden fade-in">
+        <!-- Tabs -->
+        <div class="grid grid-cols-2 border-b border-slate-200 bg-slate-50/70">
+          <button id="tab-login" onclick="switchAuthTab('login')" class="py-3.5 text-sm font-bold border-b-2 border-amber-500 text-slate-900 bg-white transition">
+            Sign In
+          </button>
+          <button id="tab-signup" onclick="switchAuthTab('signup')" class="py-3.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 transition">
+            Create Account
+          </button>
+        </div>
+
+        <div class="p-6 sm:p-8">
+          <!-- Login Form -->
+          <form id="login-form" onsubmit="handleLogin(event)" class="space-y-4">
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Email Address</label>
+              <div class="relative">
+                <i data-lucide="mail" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                <input id="login-email" type="email" required placeholder="you@example.com" class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none text-sm transition" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Password</label>
+              <div class="relative">
+                <i data-lucide="lock" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                <input id="login-password" type="password" required placeholder="••••••••" class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none text-sm transition" />
+              </div>
+            </div>
+            <button type="submit" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-semibold py-2.5 px-4 rounded-xl shadow-sm transition flex items-center justify-center gap-2 cursor-pointer">
+              <span>Sign In</span>
+              <i data-lucide="arrow-right" class="w-4 h-4"></i>
+            </button>
+
+            <!-- Demo Credential Cards -->
+            <div class="pt-4 mt-4 border-t border-slate-100">
+              <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2.5">Quick Demo Accounts</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 hover:border-amber-400 transition">
+                  <div class="flex items-center justify-between mb-1">
+                    <span class="text-[11px] font-bold uppercase text-indigo-700 bg-indigo-100 px-2 py-0.5 rounded-md">Admin</span>
+                    <button type="button" onclick="fillDemoCreds('admin@electroeng.com', 'admin123')" class="text-[11px] font-semibold text-amber-600 hover:text-amber-700 underline cursor-pointer">Fill</button>
+                  </div>
+                  <div class="text-xs font-medium text-slate-700 truncate">admin@electroeng.com</div>
+                  <div class="text-[11px] text-slate-500 font-mono">admin123</div>
+                </div>
+                <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 hover:border-amber-400 transition">
+                  <div class="flex items-center justify-between mb-1">
+                    <span class="text-[11px] font-bold uppercase text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-md">Customer</span>
+                    <button type="button" onclick="fillDemoCreds('client@example.com', 'client123')" class="text-[11px] font-semibold text-amber-600 hover:text-amber-700 underline cursor-pointer">Fill</button>
+                  </div>
+                  <div class="text-xs font-medium text-slate-700 truncate">client@example.com</div>
+                  <div class="text-[11px] text-slate-500 font-mono">client123</div>
+                </div>
+              </div>
+            </div>
+          </form>
+
+          <!-- Signup Form -->
+          <form id="signup-form" onsubmit="handleSignup(event)" class="hidden space-y-3.5">
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Full Name</label>
+              <input id="signup-name" type="text" required placeholder="e.g. Chanda Mwale" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Phone Number</label>
+              <input id="signup-phone" type="tel" required placeholder="+260 97 123 4567" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Email Address</label>
+              <input id="signup-email" type="email" required placeholder="you@example.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Password</label>
+              <input id="signup-password" type="password" required minlength="6" placeholder="Min. 6 characters" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none text-sm" />
+            </div>
+            <button type="submit" class="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold py-2.5 px-4 rounded-xl shadow-sm transition cursor-pointer">
+              Create Customer Account
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= APP SHELL ================= -->
+  <div id="app-shell" class="hidden min-h-screen flex flex-col">
+    <!-- Top Navbar -->
+    <header class="sticky top-0 z-40 bg-slate-900 text-white border-b border-slate-800 shadow-sm">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+        <!-- Brand -->
+        <div class="flex items-center gap-2.5 cursor-pointer" onclick="navigateDefault()">
+          <div class="w-9 h-9 rounded-lg bg-amber-500 text-slate-950 flex items-center justify-center shadow">
+            <i data-lucide="zap" class="w-5 h-5 stroke-[2.5]"></i>
+          </div>
+          <div class="leading-tight">
+            <span class="font-extrabold text-base tracking-tight block">ElectroEng</span>
+            <span class="text-[10px] font-semibold uppercase tracking-widest text-amber-400 hidden sm:block">Dispatch Platform</span>
+          </div>
+        </div>
+
+        <!-- Customer Navigation Tabs (Desktop) -->
+        <nav id="customer-nav" class="hidden md:flex items-center gap-1 bg-slate-800/80 p-1 rounded-xl border border-slate-700/60">
+          <button onclick="switchCustomerTab('directory')" id="cnav-directory" class="px-4 py-1.5 rounded-lg text-sm font-semibold transition flex items-center gap-2">
+            <i data-lucide="layout-grid" class="w-4 h-4"></i> Service Directory
+          </button>
+          <button onclick="switchCustomerTab('requests')" id="cnav-requests" class="px-4 py-1.5 rounded-lg text-sm font-semibold transition flex items-center gap-2">
+            <i data-lucide="clipboard-list" class="w-4 h-4"></i> My Requests
+            <span id="cnav-req-count" class="text-[11px] bg-amber-500 text-slate-950 font-bold px-1.5 py-0.2 rounded-full">0</span>
+          </button>
+        </nav>
+
+        <!-- Right User Controls -->
+        <div class="flex items-center gap-2.5">
+          <div class="hidden sm:flex flex-col items-end leading-tight mr-1">
+            <span id="nav-user-name" class="text-sm font-semibold text-white">User</span>
+            <span id="nav-role-badge" class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full mt-0.5">Role</span>
+          </div>
+          <button onclick="handleSignOut()" class="bg-slate-800 hover:bg-red-600/90 text-slate-200 hover:text-white border border-slate-700 hover:border-red-500 text-xs sm:text-sm font-semibold px-3 py-2 rounded-xl transition flex items-center gap-1.5 cursor-pointer">
+            <i data-lucide="log-out" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">Sign Out</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile Customer Sub-Nav -->
+      <div id="customer-mobile-nav" class="hidden md:hidden border-t border-slate-800 bg-slate-900/95 px-4 py-2 grid grid-cols-2 gap-2">
+        <button onclick="switchCustomerTab('directory')" id="cmnav-directory" class="py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+          <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i> Services
+        </button>
+        <button onclick="switchCustomerTab('requests')" id="cmnav-requests" class="py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+          <i data-lucide="clipboard-list" class="w-3.5 h-3.5"></i> My Requests
+        </button>
+      </div>
+    </header>
+
+    <!-- ================= CUSTOMER VIEW ================= -->
+    <main id="customer-view" class="hidden flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+      <!-- Tab 1: Service Directory & Dynamic Form -->
+      <section id="customer-tab-directory" class="fade-in space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">Request an Engineer</h2>
+            <p class="text-slate-500 text-sm mt-1">Select a service category below to configure your dispatch request.</p>
+          </div>
+          <div class="inline-flex items-center gap-2 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-full self-start sm:self-auto">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            Technicians available in Lusaka & Rufunsa
+          </div>
+        </div>
+
+        <!-- 5 Core Service Category Cards -->
+        <div id="service-cards-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+          <!-- Populated dynamically by JS -->
+        </div>
+
+        <!-- Dynamic Request Form -->
+        <form id="service-request-form" onsubmit="handleSubmitRequest(event)" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <!-- Form Header -->
+          <div class="bg-slate-900 text-white px-5 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div id="form-header-icon" class="w-10 h-10 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center">
+                <i data-lucide="zap" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-amber-400">Selected Service</span>
+                <h3 id="form-header-title" class="text-lg font-bold leading-tight">Power Spikes</h3>
+              </div>
+            </div>
+            <span class="text-xs text-slate-300 bg-slate-800 px-3 py-1 rounded-full border border-slate-700">Fields marked * are required</span>
+          </div>
+
+          <div class="p-5 sm:p-6 space-y-6">
+            <!-- Section 1: Dynamic Service-Specific Fields -->
+            <div>
+              <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3 flex items-center gap-2">
+                <i data-lucide="sliders" class="w-3.5 h-3.5 text-amber-500"></i> Service Details
+              </h4>
+              <div id="dynamic-fields-container" class="grid grid-cols-1 md:grid-cols-2 gap-4 fade-in">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+
+            <hr class="border-slate-100" />
+
+            <!-- Section 2: Pre-filled Contact Info -->
+            <div>
+              <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3 flex items-center gap-2">
+                <i data-lucide="user-check" class="w-3.5 h-3.5 text-amber-500"></i> Contact Information
+              </h4>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-sm font-semibold text-slate-700 mb-1">Full Name <span class="text-red-500">*</span></label>
+                  <input id="req-name" type="text" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none text-sm" />
+                </div>
+                <div>
+                  <label class="block text-sm font-semibold text-slate-700 mb-1">Phone Number <span class="text-red-500">*</span></label>
+                  <input id="req-phone" type="tel" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none text-sm" />
+                </div>
+              </div>
+            </div>
+
+            <hr class="border-slate-100" />
+
+            <!-- Section 3: Location Capture (Leaflet) -->
+            <div>
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+                  <i data-lucide="map-pin" class="w-3.5 h-3.5 text-amber-500"></i> Service Location (GPS / Map Pin)
+                </h4>
+                <button type="button" onclick="detectUserLocation()" class="inline-flex items-center gap-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold text-xs px-3.5 py-2 rounded-lg shadow-sm transition cursor-pointer">
+                  <i data-lucide="crosshair" class="w-3.5 h-3.5"></i>
+                  Detect My Location
+                </button>
+              </div>
+
+              <!-- Non-blocking GPS Fallback Banner -->
+              <div id="gps-fallback-banner" class="hidden mb-3 bg-amber-50 border border-amber-200 text-amber-800 rounded-xl px-4 py-2.5 text-xs flex items-start gap-2.5">
+                <i data-lucide="info" class="w-4 h-4 shrink-0 mt-0.5 text-amber-600"></i>
+                <span id="gps-fallback-text">GPS permission denied or unavailable. Please drag the marker on the map or enter your address label manually below.</span>
+              </div>
+
+              <div class="rounded-xl overflow-hidden border border-slate-200 shadow-inner">
+                <div id="request-map" class="w-full h-64 sm:h-72 bg-slate-100"></div>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mt-3">
+                <div class="md:col-span-2">
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Address / Landmark Label <span class="text-red-500">*</span></label>
+                  <input id="req-address-label" type="text" required placeholder="e.g. Plot 42, Great East Road, Rufunsa" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Pinned Coordinates</label>
+                  <div id="req-coords-display" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono text-slate-600 truncate">
+                    -15.0833, 29.6500
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <hr class="border-slate-100" />
+
+            <!-- Section 4: Multimedia Attachments (IndexedDB) -->
+            <div>
+              <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3 flex items-center gap-2">
+                <i data-lucide="paperclip" class="w-3.5 h-3.5 text-amber-500"></i> Multimedia Attachments
+                <span class="text-[10px] font-medium normal-case text-slate-400">(Saved securely in browser IndexedDB)</span>
+              </h4>
+
+              <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                <!-- Images Uploader -->
+                <div id="images-upload-box" class="border border-slate-200 rounded-xl p-4 bg-slate-50/70 flex flex-col">
+                  <div class="flex items-center justify-between mb-2">
+                    <span class="text-sm font-semibold text-slate-800 flex items-center gap-1.5">
+                      <i data-lucide="image" class="w-4 h-4 text-amber-500"></i> Photos / Plans
+                      <span id="wiring-img-req-badge" class="hidden text-[10px] font-bold bg-red-100 text-red-700 px-1.5 py-0.5 rounded">REQUIRED</span>
+                    </span>
+                    <span id="img-count-label" class="text-xs text-slate-500 font-medium">0 / 5</span>
+                  </div>
+                  <p class="text-xs text-slate-500 mb-3">JPG/PNG up to 5 images. Auto-compressed on upload.</p>
+                  <label class="cursor-pointer bg-white hover:bg-amber-50 border border-dashed border-slate-300 hover:border-amber-400 rounded-xl py-2.5 px-3 text-center text-xs font-semibold text-slate-700 transition">
+                    <i data-lucide="upload" class="w-4 h-4 inline mr-1 -mt-0.5 text-amber-500"></i> Choose Images
+                    <input id="req-images-input" type="file" accept="image/jpeg,image/png,image/webp" multiple class="hidden" onchange="handleImagesSelected(event)" />
+                  </label>
+                  <div id="images-preview-grid" class="grid grid-cols-3 gap-2 mt-3"></div>
+                </div>
+
+                <!-- Voice Recorder -->
+                <div class="border border-slate-200 rounded-xl p-4 bg-slate-50/70 flex flex-col">
+                  <div class="flex items-center justify-between mb-2">
+                    <span class="text-sm font-semibold text-slate-800 flex items-center gap-1.5">
+                      <i data-lucide="mic" class="w-4 h-4 text-amber-500"></i> Voice Note
+                    </span>
+                    <span id="rec-timer" class="text-xs font-mono font-semibold text-slate-500">00:00</span>
+                  </div>
+                  <p class="text-xs text-slate-500 mb-3">Describe the issue verbally if it's easier.</p>
+                  <div class="flex items-center gap-2">
+                    <button type="button" id="btn-rec-start" onclick="startVoiceRecording()" class="flex-1 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold py-2.5 px-3 rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer">
+                      <span class="w-2.5 h-2.5 rounded-full bg-red-500"></span> Record
+                    </button>
+                    <button type="button" id="btn-rec-stop" onclick="stopVoiceRecording()" class="hidden flex-1 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold py-2.5 px-3 rounded-xl transition flex items-center justify-center gap-1.5 pulse-ring cursor-pointer">
+                      <i data-lucide="square" class="w-3.5 h-3.5 fill-current"></i> Stop
+                    </button>
+                    <button type="button" id="btn-rec-delete" onclick="deleteVoiceRecording()" class="hidden bg-slate-200 hover:bg-red-100 hover:text-red-700 text-slate-700 p-2.5 rounded-xl transition cursor-pointer" title="Delete recording">
+                      <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                  </div>
+                  <div id="audio-preview-wrap" class="hidden mt-3">
+                    <audio id="audio-preview-player" controls class="w-full h-9"></audio>
+                  </div>
+                  <p id="audio-fallback-msg" class="hidden text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2 mt-2"></p>
+                </div>
+
+                <!-- Video Uploader -->
+                <div class="border border-slate-200 rounded-xl p-4 bg-slate-50/70 flex flex-col">
+                  <div class="flex items-center justify-between mb-2">
+                    <span class="text-sm font-semibold text-slate-800 flex items-center gap-1.5">
+                      <i data-lucide="video" class="w-4 h-4 text-amber-500"></i> Short Video
+                    </span>
+                    <span class="text-xs text-slate-500 font-medium">Max 50 MB</span>
+                  </div>
+                  <p class="text-xs text-slate-500 mb-3">1 short MP4/MOV clip showing the fault or unit.</p>
+                  <label class="cursor-pointer bg-white hover:bg-amber-50 border border-dashed border-slate-300 hover:border-amber-400 rounded-xl py-2.5 px-3 text-center text-xs font-semibold text-slate-700 transition">
+                    <i data-lucide="film" class="w-4 h-4 inline mr-1 -mt-0.5 text-amber-500"></i> Upload Video
+                    <input id="req-video-input" type="file" accept="video/mp4,video/quicktime,video/webm" class="hidden" onchange="handleVideoSelected(event)" />
+                  </label>
+                  <div id="video-preview-wrap" class="hidden mt-3 relative">
+                    <video id="video-preview-player" controls class="w-full rounded-lg max-h-36 bg-black"></video>
+                    <button type="button" onclick="deleteVideoUpload()" class="mt-1.5 w-full text-xs font-semibold text-red-600 hover:text-red-700 py-1 bg-red-50 rounded-lg border border-red-200 cursor-pointer">
+                      Remove Video
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Submit Bar -->
+            <div class="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4">
+              <p class="text-xs text-slate-500 flex items-center gap-1.5">
+                <i data-lucide="shield" class="w-4 h-4 text-slate-400"></i>
+                Your request is dispatched instantly with a unique tracking ID.
+              </p>
+              <button type="submit" class="w-full sm:w-auto bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold py-3 px-8 rounded-xl shadow-md hover:shadow-lg transition flex items-center justify-center gap-2 cursor-pointer">
+                <i data-lucide="send" class="w-4 h-4"></i>
+                Send Request
+              </button>
+            </div>
+          </div>
+        </form>
+      </section>
+
+      <!-- Tab 2: My Requests -->
+      <section id="customer-tab-requests" class="hidden fade-in space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight">My Service Requests</h2>
+            <p class="text-sm text-slate-500">Track status updates, engineer responses, and dispatch notes.</p>
+          </div>
+          <button onclick="switchCustomerTab('directory')" class="bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition flex items-center gap-2 self-start sm:self-auto cursor-pointer">
+            <i data-lucide="plus" class="w-4 h-4"></i> New Request
+          </button>
+        </div>
+
+        <div id="customer-requests-list" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Populated dynamically -->
+        </div>
+      </section>
+    </main>
+
+    <!-- ================= ADMIN VIEW ================= -->
+    <main id="admin-view" class="hidden flex-1 flex flex-col max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-5 gap-5">
+      <!-- KPI Cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex items-center justify-between">
+          <div>
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Total Requests</span>
+            <div id="kpi-total" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">0</div>
+          </div>
+          <div class="w-11 h-11 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
+            <i data-lucide="layers" class="w-5 h-5"></i>
+          </div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex items-center justify-between">
+          <div>
+            <span class="text-xs font-semibold uppercase tracking-wider text-amber-600">Pending</span>
+            <div id="kpi-pending" class="text-2xl sm:text-3xl font-extrabold text-amber-600 mt-1">0</div>
+          </div>
+          <div class="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+            <i data-lucide="clock" class="w-5 h-5"></i>
+          </div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex items-center justify-between">
+          <div>
+            <span class="text-xs font-semibold uppercase tracking-wider text-indigo-600">Dispatched</span>
+            <div id="kpi-dispatched" class="text-2xl sm:text-3xl font-extrabold text-indigo-600 mt-1">0</div>
+          </div>
+          <div class="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+            <i data-lucide="truck" class="w-5 h-5"></i>
+          </div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex items-center justify-between">
+          <div>
+            <span class="text-xs font-semibold uppercase tracking-wider text-emerald-600">Completed</span>
+            <div id="kpi-completed" class="text-2xl sm:text-3xl font-extrabold text-emerald-600 mt-1">0</div>
+          </div>
+          <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+            <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+          </div>
+        </div>
+      </div>
+
+      <!-- Split-Pane Workspace -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 flex-1 min-h-[620px]">
+        <!-- Left Queue & Filters -->
+        <div class="lg:col-span-5 xl:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col overflow-hidden max-h-[750px]">
+          <div class="p-4 border-b border-slate-200 bg-slate-50/70 space-y-3">
+            <div class="relative">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="admin-search" oninput="renderAdminQueue()" type="text" placeholder="Search ID, name, or phone..." class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none bg-white" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <select id="admin-filter-status" onchange="renderAdminQueue()" class="px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 bg-white outline-none focus:ring-2 focus:ring-amber-500">
+                <option value="ALL">All Statuses</option>
+                <option value="Pending">Pending</option>
+                <option value="Reviewed">Reviewed</option>
+                <option value="Dispatched">Dispatched</option>
+                <option value="Completed">Completed</option>
+              </select>
+              <select id="admin-filter-service" onchange="renderAdminQueue()" class="px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 bg-white outline-none focus:ring-2 focus:ring-amber-500">
+                <option value="ALL">All Services</option>
+                <option value="power_spikes">Power Spikes</option>
+                <option value="power_cuts">Power Cuts</option>
+                <option value="device_fixing">Device Fixing</option>
+                <option value="air_con">Air Con Maint.</option>
+                <option value="domestic_wiring">Domestic Wiring</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="admin-queue-list" class="divide-y divide-slate-100 overflow-y-auto flex-1">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+        <!-- Right Request Inspector -->
+        <div id="admin-inspector" class="lg:col-span-7 xl:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col overflow-hidden min-h-[500px]">
+          <div class="flex-1 flex flex-col items-center justify-center p-10 text-center text-slate-400">
+            <i data-lucide="mouse-pointer-click" class="w-12 h-12 mb-3 text-slate-300"></i>
+            <h3 class="text-base font-bold text-slate-700">Select a Service Ticket</h3>
+            <p class="text-sm text-slate-500 max-w-xs mt-1">Click any request from the queue to inspect GPS location, attachments, specs, and dispatch responses.</p>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ================= APPLICATION LOGIC ================= -->
+  <script>
+    // -------------------------------------------------------------------------
+    // CONSTANTS & SERVICE DEFINITIONS
+    // -------------------------------------------------------------------------
+    const STORAGE_KEYS = {
+      USERS: 'electroeng_users_v1',
+      SESSION: 'electroeng_session_v1',
+      REQUESTS: 'electroeng_requests_v1'
+    };
+
+    const SERVICES = [
+      {
+        id: 'power_spikes',
+        name: 'Power Spikes',
+        short: 'Power Spikes',
+        icon: 'zap',
+        desc: 'Diagnosis, surge protection & voltage fluctuation fixes.',
+        color: 'text-amber-600 bg-amber-50 border-amber-200'
+      },
+      {
+        id: 'power_cuts',
+        name: 'Power Cuts',
+        short: 'Power Cuts',
+        icon: 'power-off',
+        desc: 'Emergency troubleshooting for partial or total outages.',
+        color: 'text-red-600 bg-red-50 border-red-200'
+      },
+      {
+        id: 'device_fixing',
+        name: 'Device Fixing',
+        short: 'Device Fixing',
+        icon: 'wrench',
+        desc: 'Appliance and engineering equipment diagnostics & repair.',
+        color: 'text-blue-600 bg-blue-50 border-blue-200'
+      },
+      {
+        id: 'air_con',
+        name: 'Air Con Maintenance & Installation',
+        short: 'Air Con Maint.',
+        icon: 'wind',
+        desc: 'Servicing, gas refilling, repairs, and new unit installs.',
+        color: 'text-cyan-600 bg-cyan-50 border-cyan-200'
+      },
+      {
+        id: 'domestic_wiring',
+        name: 'Domestic Wiring',
+        short: 'Domestic Wiring',
+        icon: 'home',
+        desc: 'Full or partial residential wiring with floor plans.',
+        color: 'text-emerald-600 bg-emerald-50 border-emerald-200'
+      }
+    ];
+
+    const STATUS_STYLES = {
+      Pending: 'bg-amber-100 text-amber-800 border border-amber-200',
+      Reviewed: 'bg-blue-100 text-blue-800 border border-blue-200',
+      Dispatched: 'bg-indigo-100 text-indigo-800 border border-indigo-200',
+      Completed: 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+    };
+
+    // Global runtime state
+    let currentUser = null;
+    let selectedServiceId = 'power_spikes';
+    let lastCreatedRequestId = null;
+
+    // Leaflet map references
+    let reqMap = null, reqMarker = null;
+    let adminMap = null, adminMarker = null;
+    let modalMap = null, modalMarker = null;
+
+    // Current pin location
+    let currentCoords = { latitude: -15.0833, longitude: 29.6500, accuracy: null };
+
+    // Pending media buffers before submission
+    let pendingImages = []; // [{ id, blob, previewUrl, name }]
+    let pendingAudio = null; // { id, blob, previewUrl }
+    let pendingVideo = null; // { id, blob, previewUrl, name }
+
+    // MediaRecorder state
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let recTimerInterval = null;
+    let recSeconds = 0;
+
+    // Track Object URLs to revoke cleanly
+    let activeAdminObjectUrls = [];
+    let activeModalObjectUrls = [];
+    let selectedAdminRequestId = null;
+
+    // -------------------------------------------------------------------------
+    // INDEXEDDB MEDIA VAULT (`electroeng_media`)
+    // -------------------------------------------------------------------------
+    const DB_NAME = 'electroeng_media';
+    const DB_STORE = 'media_blobs';
+
+    function openMediaDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(DB_STORE)) {
+            db.createObjectStore(DB_STORE, { keyPath: 'id' });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function saveMediaBlob(id, blob, meta = {}) {
+      const db = await openMediaDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(DB_STORE, 'readwrite');
+        tx.objectStore(DB_STORE).put({ id, blob, meta, savedAt: Date.now() });
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function getMediaBlob(id) {
+      try {
+        const db = await openMediaDB();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(DB_STORE, 'readonly');
+          const req = tx.objectStore(DB_STORE).get(id);
+          req.onsuccess = () => resolve(req.result ? req.result.blob : null);
+          req.onerror = () => reject(req.error);
+        });
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function revokeUrls(list) {
+      list.forEach(u => { try { URL.revokeObjectURL(u); } catch (e) {} });
+      list.length = 0;
+    }
+
+    // -------------------------------------------------------------------------
+    // SEED DATA & LOCALSTORAGE HELPERS
+    // -------------------------------------------------------------------------
+    function getUsers() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS)) || []; }
+      catch { return []; }
+    }
+    function saveUsers(users) {
+      localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
+    }
+    function getRequests() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.REQUESTS)) || []; }
+      catch { return []; }
+    }
+    function saveRequests(reqs) {
+      localStorage.setItem(STORAGE_KEYS.REQUESTS, JSON.stringify(reqs));
+    }
+
+    function seedInitialData() {
+      if (!localStorage.getItem(STORAGE_KEYS.USERS)) {
+        saveUsers([
+          {
+            id: 'u-admin',
+            name: 'Eng. Kelvin Banda',
+            phone: '+260977000111',
+            email: 'admin@electroeng.com',
+            password: 'admin123',
+            role: 'admin'
+          },
+          {
+            id: 'u-client-1',
+            name: 'Mutale Phiri',
+            phone: '+260966123456',
+            email: 'client@example.com',
+            password: 'client123',
+            role: 'customer'
+          }
+        ]);
+      }
+
+      if (!localStorage.getItem(STORAGE_KEYS.REQUESTS)) {
+        const now = Date.now();
+        saveRequests([
+          {
+            id: 'REQ-2026-0041',
+            userId: 'u-client-1',
+            customerName: 'Mutale Phiri',
+            customerPhone: '+260966123456',
+            serviceId: 'power_spikes',
+            serviceName: 'Power Spikes',
+            status: 'Pending',
+            createdAt: new Date(now - 3600 * 1000 * 2).toISOString(),
+            location: {
+              latitude: -15.0842,
+              longitude: 29.6515,
+              address_label: 'Plot 14, Great East Road, Rufunsa',
+              accuracy: 18
+            },
+            details: {
+              issue_description: 'Frequent voltage surges whenever the borehole pump kicks in. Kitchen lights flicker brightly.'
+            },
+            media: { images: [], audioId: null, videoId: null },
+            adminResponse: null
+          },
+          {
+            id: 'REQ-2026-0040',
+            userId: 'u-client-1',
+            customerName: 'Mutale Phiri',
+            customerPhone: '+260966123456',
+            serviceId: 'air_con',
+            serviceName: 'Air Con Maintenance & Installation',
+            status: 'Reviewed',
+            createdAt: new Date(now - 86400 * 1000).toISOString(),
+            location: {
+              latitude: -15.4167,
+              longitude: 28.2833,
+              address_label: 'House 8B, Kabulonga Road, Lusaka',
+              accuracy: 12
+            },
+            details: {
+              ac_service_type: 'Gas Refill',
+              issue_description: '18,000 BTU split unit in main lounge blowing room-temperature air since Monday.'
+            },
+            media: { images: [], audioId: null, videoId: null },
+            adminResponse: {
+              message: 'Quote: ZMW 950 including R410a refrigerant top-up and filter wash. Please confirm if morning slot works.',
+              updatedAt: new Date(now - 43200 * 1000).toISOString()
+            }
+          },
+          {
+            id: 'REQ-2026-0039',
+            userId: 'u-seed-2',
+            customerName: 'Lombe Chilufya',
+            customerPhone: '+260955987654',
+            serviceId: 'domestic_wiring',
+            serviceName: 'Domestic Wiring',
+            status: 'Dispatched',
+            createdAt: new Date(now - 86400 * 1000 * 3).toISOString(),
+            location: {
+              latitude: -15.3875,
+              longitude: 28.3228,
+              address_label: 'Stand 204, Meanwood Ibex, Lusaka',
+              accuracy: 25
+            },
+            details: {
+              house_size: '185 sq meters (4 bedrooms)',
+              project_start_date: '2027-01-12',
+              project_period_months: '3',
+              notes: 'New build shell ready for first-fix conduit piping and DB box mounting.'
+            },
+            media: { images: [], audioId: null, videoId: null },
+            adminResponse: {
+              message: 'Site survey engineer Eng. Mwansa dispatched for 10:00 AM. Bringing conduit BOQ template.',
+              updatedAt: new Date(now - 7200 * 1000).toISOString()
+            }
+          }
+        ]);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // TOAST NOTIFICATIONS
+    // -------------------------------------------------------------------------
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-emerald-600 text-white border-emerald-700',
+        error: 'bg-red-600 text-white border-red-700',
+        warning: 'bg-amber-500 text-slate-950 border-amber-600',
+        info: 'bg-slate-900 text-white border-slate-700'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg border text-sm font-semibold flex items-center gap-2.5 fade-in ${colors[type] || colors.info}`;
+      el.innerHTML = `<span>${escapeHtml(message)}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-6px)';
+        el.style.transition = 'all 0.25s ease';
+        setTimeout(() => el.remove(), 250);
+      }, 3200);
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function formatDate(iso) {
+      try {
+        return new Date(iso).toLocaleString(undefined, {
+          dateStyle: 'medium',
+          timeStyle: 'short'
+        });
+      } catch { return iso; }
+    }
+
+    // -------------------------------------------------------------------------
+    // AUTHENTICATION & ROUTING
+    // -------------------------------------------------------------------------
+    function switchAuthTab(tab) {
+      const loginForm = document.getElementById('login-form');
+      const signupForm = document.getElementById('signup-form');
+      const tabLogin = document.getElementById('tab-login');
+      const tabSignup = document.getElementById('tab-signup');
+      if (tab === 'login') {
+        loginForm.classList.remove('hidden');
+        signupForm.classList.add('hidden');
+        tabLogin.className = 'py-3.5 text-sm font-bold border-b-2 border-amber-500 text-slate-900 bg-white transition';
+        tabSignup.className = 'py-3.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 transition';
+      } else {
+        loginForm.classList.add('hidden');
+        signupForm.classList.remove('hidden');
+        tabSignup.className = 'py-3.5 text-sm font-bold border-b-2 border-amber-500 text-slate-900 bg-white transition';
+        tabLogin.className = 'py-3.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 transition';
+      }
+    }
+
+    function fillDemoCreds(email, pass) {
+      document.getElementById('login-email').value = email;
+      document.getElementById('login-password').value = pass;
+      showToast('Demo credentials filled. Click Sign In!', 'info');
+    }
+
+    function handleLogin(e) {
+      e.preventDefault();
+      const email = document.getElementById('login-email').value.trim().toLowerCase();
+      const password = document.getElementById('login-password').value;
+      const user = getUsers().find(u => u.email.toLowerCase() === email && u.password === password);
+      if (!user) {
+        showToast('Invalid email or password.', 'error');
+        return;
+      }
+      currentUser = user;
+      localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(user));
+      showToast(`Welcome back, ${user.name}!`, 'success');
+      bootAppForUser();
+    }
+
+    function handleSignup(e) {
+      e.preventDefault();
+      const name = document.getElementById('signup-name').value.trim();
+      const phone = document.getElementById('signup-phone').value.trim();
+      const email = document.getElementById('signup-email').value.trim().toLowerCase();
+      const password = document.getElementById('signup-password').value;
+
+      const users = getUsers();
+      if (users.some(u => u.email.toLowerCase() === email)) {
+        showToast('An account with this email already exists.', 'error');
+        return;
+      }
+      const newUser = { id: 'u-' + Date.now(), name, phone, email, password, role: 'customer' };
+      users.push(newUser);
+      saveUsers(users);
+      currentUser = newUser;
+      localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(newUser));
+      showToast('Account created! Welcome to ElectroEng.', 'success');
+      bootAppForUser();
+    }
+
+    function handleSignOut() {
+      localStorage.removeItem(STORAGE_KEYS.SESSION);
+      currentUser = null;
+      revokeUrls(activeAdminObjectUrls);
+      revokeUrls(activeModalObjectUrls);
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('auth-view').classList.remove('hidden');
+      showToast('Signed out successfully.', 'info');
+    }
+
+    function bootAppForUser() {
+      document.getElementById('auth-view').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+      document.getElementById('nav-user-name').textContent = currentUser.name;
+
+      const roleBadge = document.getElementById('nav-role-badge');
+      if (currentUser.role === 'admin') {
+        roleBadge.textContent = 'Admin Dispatch';
+        roleBadge.className = 'text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full mt-0.5 bg-indigo-500/20 text-indigo-300 border border-indigo-400/30';
+        document.getElementById('customer-nav').classList.add('hidden');
+        document.getElementById('customer-mobile-nav').classList.add('hidden');
+        document.getElementById('customer-view').classList.add('hidden');
+        document.getElementById('admin-view').classList.remove('hidden');
+        renderAdminDashboard();
+      } else {
+        roleBadge.textContent = 'Customer';
+        roleBadge.className = 'text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full mt-0.5 bg-emerald-500/20 text-emerald-300 border border-emerald-400/30';
+        document.getElementById('customer-nav').classList.remove('hidden');
+        document.getElementById('customer-mobile-nav').classList.remove('hidden');
+        document.getElementById('admin-view').classList.add('hidden');
+        document.getElementById('customer-view').classList.remove('hidden');
+        document.getElementById('req-name').value = currentUser.name || '';
+        document.getElementById('req-phone').value = currentUser.phone || '';
+        renderServiceCards();
+        selectService(selectedServiceId);
+        updateCustomerReqBadge();
+        switchCustomerTab('directory');
+        setTimeout(() => initRequestMap(), 120);
+      }
+      lucide.createIcons();
+    }
+
+    function navigateDefault() {
+      if (!currentUser) return;
+      if (currentUser.role === 'admin') renderAdminDashboard();
+      else switchCustomerTab('directory');
+    }
+
+    // -------------------------------------------------------------------------
+    // CUSTOMER EXPERIENCE
+    // -------------------------------------------------------------------------
+    function switchCustomerTab(tab) {
+      const dirSec = document.getElementById('customer-tab-directory');
+      const reqSec = document.getElementById('customer-tab-requests');
+      const activeCls = 'px-4 py-1.5 rounded-lg text-sm font-semibold transition flex items-center gap-2 bg-amber-500 text-slate-950 shadow-sm cursor-pointer';
+      const idleCls = 'px-4 py-1.5 rounded-lg text-sm font-semibold transition flex items-center gap-2 text-slate-300 hover:text-white cursor-pointer';
+      const mActive = 'py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition bg-amber-500 text-slate-950';
+      const mIdle = 'py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition text-slate-300 bg-slate-800';
+
+      if (tab === 'directory') {
+        dirSec.classList.remove('hidden');
+        reqSec.classList.add('hidden');
+        document.getElementById('cnav-directory').className = activeCls;
+        document.getElementById('cnav-requests').className = idleCls;
+        document.getElementById('cmnav-directory').className = mActive;
+        document.getElementById('cmnav-requests').className = mIdle;
+        setTimeout(() => { if (reqMap) reqMap.invalidateSize(); }, 150);
+      } else {
+        dirSec.classList.add('hidden');
+        reqSec.classList.remove('hidden');
+        document.getElementById('cnav-directory').className = idleCls;
+        document.getElementById('cnav-requests').className = activeCls;
+        document.getElementById('cmnav-directory').className = mIdle;
+        document.getElementById('cmnav-requests').className = mActive;
+        renderCustomerRequests();
+      }
+      lucide.createIcons();
+    }
+
+    function renderServiceCards() {
+      const grid = document.getElementById('service-cards-grid');
+      grid.innerHTML = SERVICES.map(s => {
+        const isSelected = s.id === selectedServiceId;
+        return `
+          <button type="button" onclick="selectService('${s.id}')"
+            class="text-left p-4 rounded-2xl border-2 transition cursor-pointer flex flex-col gap-2.5 h-full ${
+              isSelected
+                ? 'border-amber-500 bg-amber-50/40 shadow-md ring-2 ring-amber-500/20'
+                : 'border-slate-200 bg-white hover:border-slate-300 hover:shadow-sm'
+            }">
+            <div class="w-10 h-10 rounded-xl border flex items-center justify-center ${s.color}">
+              <i data-lucide="${s.icon}" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <div class="font-bold text-slate-900 text-sm leading-snug">${escapeHtml(s.short)}</div>
+              <p class="text-xs text-slate-500 mt-1 leading-relaxed">${escapeHtml(s.desc)}</p>
+            </div>
+          </button>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function selectService(serviceId) {
+      selectedServiceId = serviceId;
+      renderServiceCards();
+      const s = SERVICES.find(x => x.id === serviceId);
+      document.getElementById('form-header-title').textContent = s.name;
+      document.getElementById('form-header-icon').innerHTML = `<i data-lucide="${s.icon}" class="w-5 h-5"></i>`;
+
+      const wiringBadge = document.getElementById('wiring-img-req-badge');
+      if (serviceId === 'domestic_wiring') wiringBadge.classList.remove('hidden');
+      else wiringBadge.classList.add('hidden');
+
+      const container = document.getElementById('dynamic-fields-container');
+      let html = '';
+
+      if (serviceId === 'power_spikes') {
+        html = `
+          <div class="md:col-span-2">
+            <label class="block text-sm font-semibold text-slate-700 mb-1">Issue Description <span class="text-red-500">*</span></label>
+            <textarea id="dyn-issue-description" rows="3" required placeholder="Describe the power spikes, flickering lights, or tripped breakers..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 outline-none text-sm"></textarea>
+          </div>`;
+      } else if (serviceId === 'power_cuts') {
+        html = `
+          <div class="md:col-span-2">
+            <label class="block text-sm font-semibold text-slate-700 mb-1">Outage Description & Scope <span class="text-red-500">*</span></label>
+            <textarea id="dyn-issue-description" rows="3" required placeholder="Is it a partial or total outage? Are neighbors affected? Any burning smell or tripped main switch?" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 outline-none text-sm"></textarea>
+          </div>`;
+      } else if (serviceId === 'device_fixing') {
+        html = `
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">Device Condition <span class="text-red-500">*</span></label>
+            <select id="dyn-device-condition" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 outline-none text-sm bg-white">
+              <option value="">-- Select Condition --</option>
+              <option value="Dead">Dead (No Power)</option>
+              <option value="Intermittent">Intermittent</option>
+              <option value="Smoking">Smoking / Sparks</option>
+              <option value="Physical Damage">Physical Damage</option>
+            </select>
+          </div>
+          <div class="md:col-span-2">
+            <label class="block text-sm font-semibold text-slate-700 mb-1">Problem Description <span class="text-red-500">*</span></label>
+            <textarea id="dyn-issue-description" rows="3" required placeholder="Appliance brand, model, and what happened before the fault..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 outline-none text-sm"></textarea>
+          </div>`;
+      } else if (serviceId === 'air_con') {
+        html = `
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">Service Type <span class="text-red-500">*</span></label>
+            <select id="dyn-ac-service-type" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 outline-none text-sm bg-white">
+              <option value="">-- Select Service Type --</option>
+              <option value="Routine Servicing">Routine Servicing</option>
+              <option value="Gas Refill">Gas Refill</option>
+              <option value="Repair">Repair</option>
+              <option value="New Unit Installation">New Unit Installation</option>
+            </select>
+          </div>
+          <div class="md:col-span-2">
+            <label class="block text-sm font-semibold text-slate-700 mb-1">Description <span class="text-red-500">*</span></label>
+            <textarea id="dyn-issue-description" rows="3" required placeholder="BTU capacity, number of units, cooling issues, or installation notes..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 outline-none text-sm"></textarea>
+          </div>`;
+      } else if (serviceId === 'domestic_wiring') {
+        html = `
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">House Size (sq meters or rooms) <span class="text-red-500">*</span></label>
+            <input id="dyn-house-size" type="text" required placeholder="e.g. 160 sq meters (3 bedrooms)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 outline-none text-sm" />
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">Project Start Date <span class="text-red-500">*</span></label>
+            <input id="dyn-start-date" type="date" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 outline-none text-sm" />
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">Estimated Period (Months, 1–60) <span class="text-red-500">*</span></label>
+            <input id="dyn-project-months" type="number" min="1" max="60" required placeholder="e.g. 3" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 outline-none text-sm" />
+          </div>
+          <div class="md:col-span-2">
+            <label class="block text-sm font-semibold text-slate-700 mb-1">Additional Notes (Optional)</label>
+            <textarea id="dyn-notes" rows="2" placeholder="Specify conduit type, solar backup readiness, DB box specs, etc." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 outline-none text-sm"></textarea>
+          </div>
+          <div class="md:col-span-2 bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-800 flex items-center gap-2">
+            <i data-lucide="alert-circle" class="w-4 h-4 shrink-0 text-amber-600"></i>
+            <span><strong>Note:</strong> Please upload at least <strong>1 building/floor plan image</strong> in the Multimedia Attachments section below.</span>
+          </div>`;
+      }
+      container.innerHTML = html;
+      lucide.createIcons();
+    }
+
+    // -------------------------------------------------------------------------
+    // LEAFLET MAP (REQUEST FORM)
+    // -------------------------------------------------------------------------
+    function initRequestMap() {
+      const el = document.getElementById('request-map');
+      if (!el) return;
+      if (reqMap) {
+        reqMap.invalidateSize();
+        return;
+      }
+      reqMap = L.map('request-map').setView([currentCoords.latitude, currentCoords.longitude], 13);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(reqMap);
+
+      reqMarker = L.marker([currentCoords.latitude, currentCoords.longitude], { draggable: true }).addTo(reqMap);
+      reqMarker.on('dragend', () => {
+        const pos = reqMarker.getLatLng();
+        currentCoords.latitude = pos.lat;
+        currentCoords.longitude = pos.lng;
+        currentCoords.accuracy = null;
+        updateCoordsDisplay();
+      });
+
+      reqMap.on('click', (e) => {
+        reqMarker.setLatLng(e.latlng);
+        currentCoords.latitude = e.latlng.lat;
+        currentCoords.longitude = e.latlng.lng;
+        currentCoords.accuracy = null;
+        updateCoordsDisplay();
+      });
+
+      updateCoordsDisplay();
+      setTimeout(() => reqMap.invalidateSize(), 200);
+    }
+
+    function updateCoordsDisplay() {
+      const el = document.getElementById('req-coords-display');
+      if (el) el.textContent = `${currentCoords.latitude.toFixed(5)}, ${currentCoords.longitude.toFixed(5)}`;
+    }
+
+    function detectUserLocation() {
+      const banner = document.getElementById('gps-fallback-banner');
+      const text = document.getElementById('gps-fallback-text');
+      if (!navigator.geolocation) {
+        banner.classList.remove('hidden');
+        text.textContent = 'Geolocation is not supported by your browser. Please drag the map pin or enter your address label.';
+        return;
+      }
+      showToast('Detecting your GPS location...', 'info');
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          banner.classList.add('hidden');
+          currentCoords = {
+            latitude: pos.coords.latitude,
+            longitude: pos.coords.longitude,
+            accuracy: Math.round(pos.coords.accuracy || 0)
+          };
+          if (reqMap && reqMarker) {
+            reqMap.setView([currentCoords.latitude, currentCoords.longitude], 16);
+            reqMarker.setLatLng([currentCoords.latitude, currentCoords.longitude]);
+          }
+          updateCoordsDisplay();
+          showToast('Location pinned! Feel free to fine-tune the marker.', 'success');
+        },
+        (err) => {
+          banner.classList.remove('hidden');
+          text.textContent = 'GPS permission denied or unavailable. Please drag the pin on the Leaflet map or enter your address label manually below.';
+          showToast('Could not detect GPS. Drag the pin manually.', 'warning');
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    }
+
+    // -------------------------------------------------------------------------
+    // MULTIMEDIA HANDLERS (COMPRESSION, RECORDER, VIDEO LIMIT)
+    // -------------------------------------------------------------------------
+    function compressImage(file, maxWidth = 1280, quality = 0.78) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            let { width, height } = img;
+            if (width > maxWidth) {
+              height = Math.round((height * maxWidth) / width);
+              width = maxWidth;
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            canvas.toBlob((blob) => resolve(blob || file), 'image/jpeg', quality);
+          };
+          img.onerror = () => resolve(file);
+          img.src = e.target.result;
+        };
+        reader.onerror = () => resolve(file);
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleImagesSelected(e) {
+      const files = Array.from(e.target.files || []);
+      e.target.value = '';
+      if (!files.length) return;
+
+      const remaining = 5 - pendingImages.length;
+      if (remaining <= 0) {
+        showToast('Maximum of 5 images allowed.', 'warning');
+        return;
+      }
+      const slice = files.slice(0, remaining);
+      for (const file of slice) {
+        const blob = await compressImage(file);
+        const previewUrl = URL.createObjectURL(blob);
+        pendingImages.push({
+          id: 'img-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+          blob,
+          previewUrl,
+          name: file.name
+        });
+      }
+      renderImagePreviews();
+      showToast(`${slice.length} image(s) added & compressed.`, 'success');
+    }
+
+    function removePendingImage(id) {
+      const idx = pendingImages.findIndex(x => x.id === id);
+      if (idx >= 0) {
+        URL.revokeObjectURL(pendingImages[idx].previewUrl);
+        pendingImages.splice(idx, 1);
+      }
+      renderImagePreviews();
+    }
+
+    function renderImagePreviews() {
+      document.getElementById('img-count-label').textContent = `${pendingImages.length} / 5`;
+      const grid = document.getElementById('images-preview-grid');
+      grid.innerHTML = pendingImages.map(img => `
+        <div class="relative group rounded-lg overflow-hidden border border-slate-200 aspect-square bg-slate-100">
+          <img src="${img.previewUrl}" class="w-full h-full object-cover" alt="Preview" />
+          <button type="button" onclick="removePendingImage('${img.id}')" class="absolute top-1 right-1 bg-red-600 text-white rounded-full p-1 shadow hover:bg-red-700 cursor-pointer" title="Remove">
+            <i data-lucide="x" class="w-3 h-3"></i>
+          </button>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    async function startVoiceRecording() {
+      const fallbackMsg = document.getElementById('audio-fallback-msg');
+      fallbackMsg.classList.add('hidden');
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        fallbackMsg.textContent = 'Voice recording is not supported in this browser.';
+        fallbackMsg.classList.remove('hidden');
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        mediaRecorder = new MediaRecorder(stream);
+        audioChunks = [];
+        mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) audioChunks.push(e.data); };
+        mediaRecorder.onstop = () => {
+          const blob = new Blob(audioChunks, { type: 'audio/webm' });
+          if (pendingAudio) URL.revokeObjectURL(pendingAudio.previewUrl);
+          const previewUrl = URL.createObjectURL(blob);
+          pendingAudio = { id: 'aud-' + Date.now(), blob, previewUrl };
+          document.getElementById('audio-preview-player').src = previewUrl;
+          document.getElementById('audio-preview-wrap').classList.remove('hidden');
+          document.getElementById('btn-rec-delete').classList.remove('hidden');
+          stream.getTracks().forEach(t => t.stop());
+          showToast('Voice note recorded!', 'success');
+        };
+        mediaRecorder.start();
+        recSeconds = 0;
+        document.getElementById('rec-timer').textContent = '00:00';
+        recTimerInterval = setInterval(() => {
+          recSeconds++;
+          const m = String(Math.floor(recSeconds / 60)).padStart(2, '0');
+          const s = String(recSeconds % 60).padStart(2, '0');
+          document.getElementById('rec-timer').textContent = `${m}:${s}`;
+        }, 1000);
+        document.getElementById('btn-rec-start').classList.add('hidden');
+        document.getElementById('btn-rec-stop').classList.remove('hidden');
+      } catch (err) {
+        fallbackMsg.textContent = 'Microphone permission denied or unavailable. You can still submit your request with text/photos.';
+        fallbackMsg.classList.remove('hidden');
+      }
+    }
+
+    function stopVoiceRecording() {
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        mediaRecorder.stop();
+      }
+      clearInterval(recTimerInterval);
+      document.getElementById('btn-rec-stop').classList.add('hidden');
+      document.getElementById('btn-rec-start').classList.remove('hidden');
+    }
+
+    function deleteVoiceRecording() {
+      if (pendingAudio) URL.revokeObjectURL(pendingAudio.previewUrl);
+      pendingAudio = null;
+      document.getElementById('audio-preview-wrap').classList.add('hidden');
+      document.getElementById('btn-rec-delete').classList.add('hidden');
+      document.getElementById('rec-timer').textContent = '00:00';
+    }
+
+    function handleVideoSelected(e) {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      const maxBytes = 50 * 1024 * 1024;
+      if (file.size > maxBytes) {
+        showToast('Video exceeds the 50 MB size limit. Please choose a shorter clip.', 'error');
+        return;
+      }
+      if (pendingVideo) URL.revokeObjectURL(pendingVideo.previewUrl);
+      const previewUrl = URL.createObjectURL(file);
+      pendingVideo = { id: 'vid-' + Date.now(), blob: file, previewUrl, name: file.name };
+      document.getElementById('video-preview-player').src = previewUrl;
+      document.getElementById('video-preview-wrap').classList.remove('hidden');
+      showToast('Video clip attached!', 'success');
+    }
+
+    function deleteVideoUpload() {
+      if (pendingVideo) URL.revokeObjectURL(pendingVideo.previewUrl);
+      pendingVideo = null;
+      document.getElementById('video-preview-player').src = '';
+      document.getElementById('video-preview-wrap').classList.add('hidden');
+    }
+
+    // -------------------------------------------------------------------------
+    // SUBMIT REQUEST
+    // -------------------------------------------------------------------------
+    async function handleSubmitRequest(e) {
+      e.preventDefault();
+
+      if (selectedServiceId === 'domestic_wiring' && pendingImages.length === 0) {
+        showToast('Domestic Wiring requires at least 1 building or floor plan image.', 'error');
+        document.getElementById('images-upload-box').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+
+      const details = {};
+      if (selectedServiceId === 'power_spikes' || selectedServiceId === 'power_cuts') {
+        details.issue_description = document.getElementById('dyn-issue-description').value.trim();
+      } else if (selectedServiceId === 'device_fixing') {
+        details.device_condition = document.getElementById('dyn-device-condition').value;
+        details.issue_description = document.getElementById('dyn-issue-description').value.trim();
+      } else if (selectedServiceId === 'air_con') {
+        details.ac_service_type = document.getElementById('dyn-ac-service-type').value;
+        details.issue_description = document.getElementById('dyn-issue-description').value.trim();
+      } else if (selectedServiceId === 'domestic_wiring') {
+        details.house_size = document.getElementById('dyn-house-size').value.trim();
+        details.project_start_date = document.getElementById('dyn-start-date').value;
+        details.project_period_months = document.getElementById('dyn-project-months').value;
+        details.notes = document.getElementById('dyn-notes').value.trim();
+      }
+
+      const overlay = document.getElementById('loading-overlay');
+      const bar = document.getElementById('loading-progress-bar');
+      const txt = document.getElementById('loading-status-text');
+      overlay.classList.remove('hidden');
+      bar.style.width = '25%';
+      txt.textContent = 'Saving media attachments to IndexedDB...';
+
+      const imageIds = [];
+      for (let i = 0; i < pendingImages.length; i++) {
+        await saveMediaBlob(pendingImages[i].id, pendingImages[i].blob, { type: 'image', name: pendingImages[i].name });
+        imageIds.push(pendingImages[i].id);
+      }
+      bar.style.width = '55%';
+
+      let audioId = null;
+      if (pendingAudio) {
+        await saveMediaBlob(pendingAudio.id, pendingAudio.blob, { type: 'audio' });
+        audioId = pendingAudio.id;
+      }
+      bar.style.width = '75%';
+
+      let videoId = null;
+      if (pendingVideo) {
+        await saveMediaBlob(pendingVideo.id, pendingVideo.blob, { type: 'video', name: pendingVideo.name });
+        videoId = pendingVideo.id;
+      }
+      bar.style.width = '90%';
+      txt.textContent = 'Logging dispatch ticket...';
+
+      const reqs = getRequests();
+      const nextNum = String(reqs.length + 40).padStart(4, '0');
+      const reqId = `REQ-2026-${nextNum}`;
+      const svc = SERVICES.find(s => s.id === selectedServiceId);
+
+      const newReq = {
+        id: reqId,
+        userId: currentUser.id,
+        customerName: document.getElementById('req-name').value.trim(),
+        customerPhone: document.getElementById('req-phone').value.trim(),
+        serviceId: selectedServiceId,
+        serviceName: svc.name,
+        status: 'Pending',
+        createdAt: new Date().toISOString(),
+        location: {
+          latitude: currentCoords.latitude,
+          longitude: currentCoords.longitude,
+          address_label: document.getElementById('req-address-label').value.trim(),
+          accuracy: currentCoords.accuracy
+        },
+        details,
+        media: { images: imageIds, audioId, videoId },
+        adminResponse: null
+      };
+
+      reqs.unshift(newReq);
+      saveRequests(reqs);
+
+      await new Promise(r => setTimeout(r, 450));
+      bar.style.width = '100%';
+      overlay.classList.add('hidden');
+
+      // Reset pending media & form
+      pendingImages.forEach(img => URL.revokeObjectURL(img.previewUrl));
+      pendingImages = [];
+      renderImagePreviews();
+      deleteVoiceRecording();
+      deleteVideoUpload();
+      document.getElementById('req-address-label').value = '';
+      selectService(selectedServiceId);
+      updateCustomerReqBadge();
+
+      lastCreatedRequestId = reqId;
+      document.getElementById('confirm-req-id').textContent = reqId;
+      document.getElementById('confirm-modal').classList.remove('hidden');
+    }
+
+    function closeConfirmModal(goToRequests) {
+      document.getElementById('confirm-modal').classList.add('hidden');
+      if (goToRequests) switchCustomerTab('requests');
+    }
+
+    function updateCustomerReqBadge() {
+      const count = getRequests().filter(r => r.userId === currentUser?.id).length;
+      const el = document.getElementById('cnav-req-count');
+      if (el) el.textContent = count;
+    }
+
+    // -------------------------------------------------------------------------
+    // CUSTOMER "MY REQUESTS" & DETAIL MODAL
+    // -------------------------------------------------------------------------
+    function renderCustomerRequests() {
+      const list = document.getElementById('customer-requests-list');
+      const myReqs = getRequests().filter(r => r.userId === currentUser.id);
+      if (!myReqs.length) {
+        list.innerHTML = `
+          <div class="md:col-span-2 bg-white border border-dashed border-slate-300 rounded-2xl p-12 text-center">
+            <i data-lucide="inbox" class="w-10 h-10 text-slate-300 mx-auto mb-3"></i>
+            <h3 class="font-bold text-slate-700">No requests yet</h3>
+            <p class="text-sm text-slate-500 mt-1">Submit your first electrical or engineering request from the Service Directory.</p>
+          </div>`;
+        lucide.createIcons();
+        return;
+      }
+
+      list.innerHTML = myReqs.map(r => `
+        <div onclick="openCustomerDetailModal('${r.id}')" class="bg-white rounded-2xl border border-slate-200 hover:border-amber-400 p-5 shadow-sm hover:shadow-md transition cursor-pointer flex flex-col gap-3">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <span class="font-mono text-xs font-bold text-slate-500">${escapeHtml(r.id)}</span>
+              <h3 class="font-bold text-slate-900 text-base mt-0.5">${escapeHtml(r.serviceName)}</h3>
+            </div>
+            <span class="text-xs font-bold px-2.5 py-1 rounded-full shrink-0 ${STATUS_STYLES[r.status] || STATUS_STYLES.Pending}">${escapeHtml(r.status)}</span>
+          </div>
+          <p class="text-xs text-slate-500 flex items-center gap-1.5">
+            <i data-lucide="map-pin" class="w-3.5 h-3.5 text-amber-500"></i> ${escapeHtml(r.location.address_label)}
+          </p>
+          <div class="flex items-center justify-between text-xs text-slate-400 pt-2 border-t border-slate-100">
+            <span>${formatDate(r.createdAt)}</span>
+            ${r.adminResponse ? `<span class="text-indigo-600 font-semibold flex items-center gap-1"><i data-lucide="message-square" class="w-3.5 h-3.5"></i> Engineer Replied</span>` : `<span>Click to view</span>`}
+          </div>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    async function openCustomerDetailModal(reqId) {
+      const r = getRequests().find(x => x.id === reqId);
+      if (!r) return;
+      revokeUrls(activeModalObjectUrls);
+
+      document.getElementById('cdm-req-id').textContent = r.id;
+      document.getElementById('cdm-service-title').textContent = r.serviceName;
+      const badge = document.getElementById('cdm-status-badge');
+      badge.textContent = r.status;
+      badge.className = `text-xs font-bold px-2.5 py-0.5 rounded-full ${STATUS_STYLES[r.status]}`;
+
+      const body = document.getElementById('cdm-body');
+      body.innerHTML = `
+        ${r.adminResponse ? `
+          <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-4">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-xs font-bold uppercase tracking-wider text-indigo-700 flex items-center gap-1.5">
+                <i data-lucide="message-circle" class="w-4 h-4"></i> Dispatch Engineer Response
+              </span>
+              <span class="text-[11px] text-indigo-500">${formatDate(r.adminResponse.updatedAt)}</span>
+            </div>
+            <p class="text-sm text-indigo-950 whitespace-pre-line">${escapeHtml(r.adminResponse.message)}</p>
+          </div>
+        ` : `<div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-500">No engineer response yet. We'll notify you here once reviewed.</div>`}
+
+        <div>
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Service Specifications</h4>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-sm space-y-2">${renderDetailsHtml(r.details)}</div>
+        </div>
+
+        <div>
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Pinned Location</h4>
+          <p class="text-sm font-medium text-slate-700 mb-2">${escapeHtml(r.location.address_label)} <span class="text-xs font-mono text-slate-400">(${r.location.latitude.toFixed(5)}, ${r.location.longitude.toFixed(5)})</span></p>
+          <div id="cdm-map" class="w-full h-52 rounded-xl border border-slate-200 overflow-hidden bg-slate-100"></div>
+        </div>
+
+        <div id="cdm-media-section" class="space-y-3"></div>
+      `;
+
+      document.getElementById('customer-detail-modal').classList.remove('hidden');
+      lucide.createIcons();
+
+      setTimeout(() => {
+        if (modalMap) { modalMap.remove(); modalMap = null; }
+        modalMap = L.map('cdm-map').setView([r.location.latitude, r.location.longitude], 15);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap' }).addTo(modalMap);
+        modalMarker = L.marker([r.location.latitude, r.location.longitude]).addTo(modalMap);
+        modalMap.invalidateSize();
+      }, 150);
+
+      await renderMediaIntoContainer(r.media, document.getElementById('cdm-media-section'), activeModalObjectUrls);
+    }
+
+    function closeCustomerDetailModal() {
+      document.getElementById('customer-detail-modal').classList.add('hidden');
+      revokeUrls(activeModalObjectUrls);
+      if (modalMap) { modalMap.remove(); modalMap = null; }
+    }
+
+    // -------------------------------------------------------------------------
+    // SHARED HELPERS FOR DETAILS & MEDIA
+    // -------------------------------------------------------------------------
+    function renderDetailsHtml(details) {
+      const labels = {
+        issue_description: 'Description',
+        device_condition: 'Device Condition',
+        ac_service_type: 'Service Type',
+        house_size: 'House Size',
+        project_start_date: 'Project Start Date',
+        project_period_months: 'Estimated Period (Months)',
+        notes: 'Notes'
+      };
+      return Object.entries(details || {})
+        .filter(([, v]) => v !== '' && v !== null && v !== undefined)
+        .map(([k, v]) => `
+          <div>
+            <span class="text-xs font-semibold text-slate-400 uppercase">${escapeHtml(labels[k] || k)}:</span>
+            <span class="text-slate-800 ml-1">${escapeHtml(v)}</span>
+          </div>
+        `).join('');
+    }
+
+    async function renderMediaIntoContainer(media, container, urlBucket) {
+      const hasAny = (media?.images?.length > 0) || media?.audioId || media?.videoId;
+      if (!hasAny) {
+        container.innerHTML = `<div class="text-xs text-slate-400 italic">No media attachments on this request.</div>`;
+        return;
+      }
+
+      let html = `<h4 class="text-xs font-bold uppercase tracking-wider text-slate-400">Attachments</h4>`;
+
+      if (media.images?.length) {
+        const imgs = [];
+        for (const id of media.images) {
+          const blob = await getMediaBlob(id);
+          if (blob) {
+            const url = URL.createObjectURL(blob);
+            urlBucket.push(url);
+            imgs.push(url);
+          }
+        }
+        if (imgs.length) {
+          html += `<div class="grid grid-cols-3 sm:grid-cols-4 gap-2.5">${imgs.map(u => `
+            <img src="${u}" onclick="openLightbox('${u}')" class="w-full h-24 object-cover rounded-xl border border-slate-200 cursor-zoom-in hover:opacity-90 transition" alt="Attachment" />
+          `).join('')}</div>`;
+        }
+      }
+
+      if (media.audioId) {
+        const blob = await getMediaBlob(media.audioId);
+        if (blob) {
+          const url = URL.createObjectURL(blob);
+          urlBucket.push(url);
+          html += `<div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+            <div class="text-xs font-semibold text-slate-600 mb-1.5 flex items-center gap-1.5"><i data-lucide="mic" class="w-3.5 h-3.5 text-amber-500"></i> Voice Recording</div>
+            <audio src="${url}" controls class="w-full h-9"></audio>
+          </div>`;
+        }
+      }
+
+      if (media.videoId) {
+        const blob = await getMediaBlob(media.videoId);
+        if (blob) {
+          const url = URL.createObjectURL(blob);
+          urlBucket.push(url);
+          html += `<div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+            <div class="text-xs font-semibold text-slate-600 mb-1.5 flex items-center gap-1.5"><i data-lucide="video" class="w-3.5 h-3.5 text-amber-500"></i> Video Clip</div>
+            <video src="${url}" controls class="w-full max-h-60 rounded-lg bg-black"></video>
+          </div>`;
+        }
+      }
+
+      container.innerHTML = html;
+      lucide.createIcons();
+    }
+
+    function openLightbox(url) {
+      document.getElementById('lightbox-img').src = url;
+      document.getElementById('lightbox-modal').classList.remove('hidden');
+    }
+    function closeLightbox() {
+      document.getElementById('lightbox-modal').classList.add('hidden');
+      document.getElementById('lightbox-img').src = '';
+    }
+
+    // -------------------------------------------------------------------------
+    // ADMIN DISPATCH DASHBOARD
+    // -------------------------------------------------------------------------
+    function renderAdminDashboard() {
+      const reqs = getRequests();
+      document.getElementById('kpi-total').textContent = reqs.length;
+      document.getElementById('kpi-pending').textContent = reqs.filter(r => r.status === 'Pending').length;
+      document.getElementById('kpi-dispatched').textContent = reqs.filter(r => r.status === 'Dispatched').length;
+      document.getElementById('kpi-completed').textContent = reqs.filter(r => r.status === 'Completed').length;
+      renderAdminQueue();
+      if (selectedAdminRequestId) {
+        inspectAdminRequest(selectedAdminRequestId);
+      }
+    }
+
+    function renderAdminQueue() {
+      const q = (document.getElementById('admin-search').value || '').trim().toLowerCase();
+      const statusFilter = document.getElementById('admin-filter-status').value;
+      const serviceFilter = document.getElementById('admin-filter-service').value;
+
+      const filtered = getRequests().filter(r => {
+        const matchQ = !q || r.id.toLowerCase().includes(q) || r.customerName.toLowerCase().includes(q) || r.customerPhone.toLowerCase().includes(q);
+        const matchS = statusFilter === 'ALL' || r.status === statusFilter;
+        const matchSvc = serviceFilter === 'ALL' || r.serviceId === serviceFilter;
+        return matchQ && matchS && matchSvc;
+      });
+
+      const list = document.getElementById('admin-queue-list');
+      if (!filtered.length) {
+        list.innerHTML = `<div class="p-8 text-center text-sm text-slate-400">No matching tickets found.</div>`;
+        return;
+      }
+
+      list.innerHTML = filtered.map(r => {
+        const isSelected = r.id === selectedAdminRequestId;
+        return `
+          <div onclick="inspectAdminRequest('${r.id}')" class="p-4 cursor-pointer transition hover:bg-slate-50 ${isSelected ? 'bg-amber-50/70 border-l-4 border-l-amber-500' : 'border-l-4 border-l-transparent'}">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <span class="font-mono text-xs font-bold text-slate-600">${escapeHtml(r.id)}</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${STATUS_STYLES[r.status]}">${escapeHtml(r.status)}</span>
+            </div>
+            <div class="font-bold text-slate-900 text-sm">${escapeHtml(r.serviceName)}</div>
+            <div class="text-xs text-slate-500 mt-1 flex items-center justify-between">
+              <span>${escapeHtml(r.customerName)}</span>
+              <span>${formatDate(r.createdAt)}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function inspectAdminRequest(reqId) {
+      selectedAdminRequestId = reqId;
+      renderAdminQueue();
+      const r = getRequests().find(x => x.id === reqId);
+      if (!r) return;
+
+      revokeUrls(activeAdminObjectUrls);
+      const waPhone = r.customerPhone.replace(/[^0-9]/g, '');
+      const waMsg = encodeURIComponent(`Hello ${r.customerName}, regarding your ElectroEng request ${r.id} (${r.serviceName}), we have received your ticket and are reviewing it.`);
+      const gmapsUrl = `https://www.google.com/maps/search/?api=1&query=${r.location.latitude},${r.location.longitude}`;
+      const osmUrl = `https://www.openstreetmap.org/?mlat=${r.location.latitude}&mlon=${r.location.longitude}#map=16/${r.location.latitude}/${r.location.longitude}`;
+
+      const inspector = document.getElementById('admin-inspector');
+      inspector.innerHTML = `
+        <div class="bg-slate-900 text-white px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-mono font-bold text-amber-400 text-sm">${escapeHtml(r.id)}</span>
+              <span class="text-xs font-bold px-2.5 py-0.5 rounded-full ${STATUS_STYLES[r.status]}">${escapeHtml(r.status)}</span>
+            </div>
+            <h3 class="text-lg font-extrabold mt-0.5">${escapeHtml(r.serviceName)}</h3>
+          </div>
+          <div class="flex items-center gap-2">
+            <a href="tel:${escapeHtml(r.customerPhone)}" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 transition">
+              <i data-lucide="phone" class="w-3.5 h-3.5 text-amber-400"></i> Call
+            </a>
+            <a href="https://wa.me/${waPhone}?text=${waMsg}" target="_blank" rel="noopener" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 transition">
+              <i data-lucide="message-circle" class="w-3.5 h-3.5"></i> WhatsApp
+            </a>
+          </div>
+        </div>
+
+        <div class="p-5 overflow-y-auto flex-1 space-y-5">
+          <!-- Contact & Specs -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-1.5 text-sm">
+              <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Customer Contact</div>
+              <div class="font-bold text-slate-900">${escapeHtml(r.customerName)}</div>
+              <div class="text-slate-600 font-mono text-xs">${escapeHtml(r.customerPhone)}</div>
+              <div class="text-slate-400 text-xs">Submitted: ${formatDate(r.createdAt)}</div>
+            </div>
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-1.5 text-sm">
+              <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Service Specs</div>
+              ${renderDetailsHtml(r.details)}
+            </div>
+          </div>
+
+          <!-- Location Viewer -->
+          <div>
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400">Client Location</h4>
+              <div class="flex items-center gap-2 text-xs">
+                <a href="${osmUrl}" target="_blank" rel="noopener" class="text-blue-600 hover:underline font-semibold">OpenStreetMap ↗</a>
+                <span class="text-slate-300">|</span>
+                <a href="${gmapsUrl}" target="_blank" rel="noopener" class="text-blue-600 hover:underline font-semibold">Google Maps ↗</a>
+              </div>
+            </div>
+            <p class="text-xs text-slate-600 mb-2">${escapeHtml(r.location.address_label)} <span class="font-mono text-slate-400">(${r.location.latitude.toFixed(5)}, ${r.location.longitude.toFixed(5)})</span></p>
+            <div id="admin-inspector-map" class="w-full h-52 rounded-xl border border-slate-200 bg-slate-100 overflow-hidden"></div>
+          </div>
+
+          <!-- Media Viewer -->
+          <div id="admin-media-section" class="space-y-3"></div>
+
+          <!-- Admin Action & Response -->
+          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Dispatch Action & Response</h4>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Update Status</label>
+                <select id="admin-status-select" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold focus:ring-2 focus:ring-amber-500 outline-none">
+                  ${['Pending', 'Reviewed', 'Dispatched', 'Completed'].map(st => `<option value="${st}" ${r.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+                </select>
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Response Message (Quote, ETA, Notes)</label>
+                <textarea id="admin-response-text" rows="2" placeholder="Write a message directly to the customer..." class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm focus:ring-2 focus:ring-amber-500 outline-none">${escapeHtml(r.adminResponse?.message || '')}</textarea>
+              </div>
+            </div>
+            <div class="flex justify-end">
+              <button type="button" onclick="saveAdminUpdate('${r.id}')" class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-sm px-5 py-2.5 rounded-xl shadow-sm transition flex items-center gap-2 cursor-pointer">
+                <i data-lucide="send" class="w-4 h-4"></i> Save Status & Send Response
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+      lucide.createIcons();
+
+      setTimeout(() => {
+        if (adminMap) { adminMap.remove(); adminMap = null; }
+        adminMap = L.map('admin-inspector-map').setView([r.location.latitude, r.location.longitude], 15);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap' }).addTo(adminMap);
+        adminMarker = L.marker([r.location.latitude, r.location.longitude]).addTo(adminMap);
+        adminMap.invalidateSize();
+      }, 150);
+
+      await renderMediaIntoContainer(r.media, document.getElementById('admin-media-section'), activeAdminObjectUrls);
+    }
+
+    function saveAdminUpdate(reqId) {
+      const reqs = getRequests();
+      const idx = reqs.findIndex(r => r.id === reqId);
+      if (idx < 0) return;
+      const newStatus = document.getElementById('admin-status-select').value;
+      const msg = document.getElementById('admin-response-text').value.trim();
+
+      reqs[idx].status = newStatus;
+      if (msg) {
+        reqs[idx].adminResponse = { message: msg, updatedAt: new Date().toISOString() };
+      }
+      saveRequests(reqs);
+      showToast(`Ticket ${reqId} updated to ${newStatus}.`, 'success');
+      renderAdminDashboard();
+    }
+
+    // -------------------------------------------------------------------------
+    // BOOTSTRAP
+    // -------------------------------------------------------------------------
+    window.addEventListener('DOMContentLoaded', () => {
+      seedInitialData();
+      lucide.createIcons();
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.SESSION));
+        if (saved && saved.email) {
+          currentUser = saved;
+          bootAppForUser();
+        }
+      } catch (e) {}
+    });
+  </script>
+</body>
+</html>
